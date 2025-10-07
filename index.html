@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tunellm Launcher</title>
+    <script type="module" src="/src/main.ts" defer></script>
+  </head>
+
+  <body>
+    <div class="launcher-container">
+      <!-- Barre de commande principale -->
+      <div class="command-bar">
+        <div class="search-container">
+          <input 
+            type="text" 
+            id="search-input" 
+            placeholder="Rechercher des applications, fichiers ou poser une question..." 
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <div class="search-icon">🔍</div>
+        </div>
+      </div>
+
+      <!-- Résultats de recherche -->
+      <div class="results-container" id="results-container">
+        <div class="results-list" id="results-list">
+          <!-- Les résultats seront injectés ici dynamiquement -->
+        </div>
+      </div>
+
+      <!-- Barre de statut -->
+      <div class="status-bar">
+        <div class="status-left">
+          <span id="result-count">0 résultats</span>
+        </div>
+        <div class="status-right">
+          <span class="shortcut">⌘K</span>
+          <span class="shortcut">↑↓</span>
+          <span class="shortcut">↵</span>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
