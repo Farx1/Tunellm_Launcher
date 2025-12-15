@@ -35,11 +35,53 @@
       <div class="status-bar">
         <div class="status-left">
           <span id="result-count">0 résultats</span>
+          <span id="ollama-status" class="ollama-status">🤖 IA: Simulation</span>
         </div>
         <div class="status-right">
           <span class="shortcut">⌘K</span>
           <span class="shortcut">↑↓</span>
           <span class="shortcut">↵</span>
+          <span class="shortcut" id="config-shortcut">⚙️</span>
+        </div>
+      </div>
+
+      <!-- Modal de configuration Ollama -->
+      <div id="ollama-config-modal" class="modal" style="display: none;">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h3>Configuration Ollama</h3>
+            <button id="close-config-modal" class="close-btn">×</button>
+          </div>
+          <div class="modal-body">
+            <div class="config-section">
+              <h4>Statut Ollama</h4>
+              <div id="ollama-status-info" class="status-info">
+                <div class="status-indicator" id="status-indicator">🔴</div>
+                <span id="status-text">Vérification...</span>
+              </div>
+            </div>
+            
+            <div class="config-section">
+              <h4>Modèles disponibles</h4>
+              <div id="models-list" class="models-list">
+                <div class="loading">Chargement des modèles...</div>
+              </div>
+            </div>
+
+            <div class="config-section">
+              <h4>Télécharger un modèle</h4>
+              <div class="download-section">
+                <input type="text" id="model-name-input" placeholder="Ex: llama2, codellama, mistral" />
+                <button id="download-model-btn" class="btn-primary">Télécharger</button>
+              </div>
+              <div id="download-progress" class="download-progress" style="display: none;">
+                <div class="progress-bar">
+                  <div class="progress-fill"></div>
+                </div>
+                <span class="progress-text">Téléchargement en cours...</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>

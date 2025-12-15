@@ -9,7 +9,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 // Mock DOM APIs that might not be available in test environment
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
-  value: vi.fn().mockImplementation(query => ({
+  value: vi.fn().mockImplementation((query: string) => ({
     matches: false,
     media: query,
     onchange: null,

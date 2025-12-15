@@ -2,6 +2,19 @@
 
 Un launcher intelligent multiplateforme avec intégration LLM, équivalent à Raycast.
 
+## ⚠️ Statut du Projet
+
+**🚧 Application en développement actif**
+
+Cette application est actuellement en phase de développement. Veuillez noter que :
+
+- ⚠️ **L'interface utilisateur n'est pas encore fonctionnelle** - L'application peut être lancée mais l'interface nécessite encore du travail
+- ✅ **Benchmarks de performance complétés** - Les tests de performance ont été réalisés et documentés (voir [BENCHMARK_ANALYSIS.md](./BENCHMARK_ANALYSIS.md))
+- 🔨 **Architecture de base en place** - Le backend Rust et la structure frontend sont opérationnels
+- 📊 **Modèle de benchmark établi** - Suite de tests de performance complète disponible dans `src/test/launcher.bench.ts`
+
+Pour plus de détails sur les performances, consultez le [rapport d'analyse des benchmarks](./BENCHMARK_ANALYSIS.md).
+
 ## 🚀 Fonctionnalités
 
 - **Lancement d'applications** : Recherche et lancement rapide d'applications
@@ -54,9 +67,22 @@ npm run tauri build -- --target x86_64-apple-darwin
 ## 🎯 Roadmap
 
 - [x] **Phase 1** : Setup initial et fonctionnalités de base
-- [ ] **Phase 2** : Intégration LLM (Ollama + APIs cloud)
-- [ ] **Phase 3** : Système de plugins
-- [ ] **Phase 4** : Bêta-test et lancement
+- [x] **Phase 1.5** : Benchmarks de performance et analyse
+- [ ] **Phase 2** : Finalisation de l'interface utilisateur
+- [ ] **Phase 3** : Intégration LLM (Ollama + APIs cloud)
+- [ ] **Phase 4** : Système de plugins
+- [ ] **Phase 5** : Bêta-test et lancement
+
+### 📊 Benchmarks
+
+Les benchmarks de performance ont été complétés avec succès. Consultez :
+- [Rapport d'analyse des benchmarks](./BENCHMARK_ANALYSIS.md)
+- [Tests de benchmark](./src/test/launcher.bench.ts)
+
+**Résultats clés :**
+- ⚡ Recherche : 89k-114k opérations/seconde
+- 🎨 Rendu : 232k opérations/seconde pour 10 résultats
+- 🔤 Opérations de chaînes : jusqu'à 9.9M opérations/seconde
 
 ## 🤝 Contribution
 

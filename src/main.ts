@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { OllamaManager, OllamaModel } from './ollama';
 
 // Types pour les résultats de recherche
 interface SearchResult {
@@ -16,17 +17,21 @@ class LauncherState {
   private searchInput: HTMLInputElement;
   private resultsList: HTMLElement;
   private resultCount: HTMLElement;
+  private ollamaStatus: HTMLElement;
+  private ollamaManager: OllamaManager;
   private selectedIndex: number = -1;
   private results: SearchResult[] = [];
-  private isSearching: boolean = false;
 
   constructor() {
     this.searchInput = document.getElementById('search-input') as HTMLInputElement;
     this.resultsList = document.getElementById('results-list') as HTMLElement;
     this.resultCount = document.getElementById('result-count') as HTMLElement;
+    this.ollamaStatus = document.getElementById('ollama-status') as HTMLElement;
+    this.ollamaManager = new OllamaManager();
     
     this.initializeEventListeners();
     this.showEmptyState();
+    this.checkOllamaStatus();
   }
 
   private initializeEventListeners(): void {
@@ -54,6 +59,163 @@ class LauncherState {
         }
       }
     });
+
+    // Configuration Ollama
+    const configShortcut = document.getElementById('config-shortcut');
+    if (configShortcut) {
+      configShortcut.addEventListener('click', () => {
+        this.showOllamaConfig();
+      });
+    }
+
+    // Fermer la modal de configuration
+    const closeConfigModal = document.getElementById('close-config-modal');
+    if (closeConfigModal) {
+      closeConfigModal.addEventListener('click', () => {
+        this.hideOllamaConfig();
+      });
+    }
+
+    // Télécharger un modèle
+    const downloadModelBtn = document.getElementById('download-model-btn');
+    if (downloadModelBtn) {
+      downloadModelBtn.addEventListener('click', () => {
+        this.downloadModel();
+      });
+    }
+  }
+
+  // Méthodes pour gérer Ollama
+  private async checkOllamaStatus(): Promise<void> {
+    try {
+      const status = await this.ollamaManager.checkStatus();
+      this.updateOllamaStatus(status);
+    } catch (error) {
+      console.error('Erreur lors de la vérification Ollama:', error);
+      this.updateOllamaStatus({ available: false, models: [], error: 'Erreur de connexion' });
+    }
+  }
+
+  private updateOllamaStatus(status: { available: boolean; models: OllamaModel[]; error?: string }): void {
+    if (status.available) {
+      this.ollamaStatus.textContent = `🤖 IA: Ollama (${status.models.length} modèles)`;
+      this.ollamaStatus.style.background = '#10b981';
+    } else {
+      this.ollamaStatus.textContent = '🤖 IA: Simulation';
+      this.ollamaStatus.style.background = '#6b7280';
+    }
+  }
+
+  private showOllamaConfig(): void {
+    const modal = document.getElementById('ollama-config-modal');
+    if (modal) {
+      modal.style.display = 'flex';
+      this.loadOllamaConfig();
+    }
+  }
+
+  private hideOllamaConfig(): void {
+    const modal = document.getElementById('ollama-config-modal');
+    if (modal) {
+      modal.style.display = 'none';
+    }
+  }
+
+  private async loadOllamaConfig(): Promise<void> {
+    const statusIndicator = document.getElementById('status-indicator');
+    const statusText = document.getElementById('status-text');
+    const modelsList = document.getElementById('models-list');
+
+    if (!statusIndicator || !statusText || !modelsList) return;
+
+    // Vérifier le statut
+    try {
+      const status = await this.ollamaManager.checkStatus();
+      
+      if (status.available) {
+        statusIndicator.textContent = '🟢';
+        statusText.textContent = 'Ollama est disponible';
+        this.renderModelsList(status.models);
+      } else {
+        statusIndicator.textContent = '🔴';
+        statusText.textContent = status.error || 'Ollama non disponible';
+        modelsList.innerHTML = '<div class="loading">Ollama non disponible</div>';
+      }
+    } catch (error) {
+      statusIndicator.textContent = '🔴';
+      statusText.textContent = 'Erreur de connexion';
+      modelsList.innerHTML = '<div class="loading">Erreur de connexion</div>';
+    }
+  }
+
+  private renderModelsList(models: OllamaModel[]): void {
+    const modelsList = document.getElementById('models-list');
+    if (!modelsList) return;
+
+    if (models.length === 0) {
+      modelsList.innerHTML = '<div class="loading">Aucun modèle installé</div>';
+      return;
+    }
+
+    modelsList.innerHTML = models.map(model => `
+      <div class="model-item">
+        <div class="model-info">
+          <div class="model-name">${model.name}</div>
+          <div class="model-details">
+            ${this.ollamaManager.formatModelSize(model.size)} • 
+            ${this.ollamaManager.formatDate(model.modified_at)}
+          </div>
+        </div>
+        <div class="model-actions">
+          <button class="btn-danger" onclick="launcherState.deleteModel('${model.name}')">
+            Supprimer
+          </button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  private async downloadModel(): Promise<void> {
+    const modelNameInput = document.getElementById('model-name-input') as HTMLInputElement;
+    const downloadBtn = document.getElementById('download-model-btn') as HTMLButtonElement;
+    const progressDiv = document.getElementById('download-progress') as HTMLElement;
+
+    if (!modelNameInput || !downloadBtn || !progressDiv) return;
+
+    const modelName = modelNameInput.value.trim();
+    if (!modelName) {
+      alert('Veuillez entrer un nom de modèle');
+      return;
+    }
+
+    downloadBtn.disabled = true;
+    progressDiv.style.display = 'block';
+
+    try {
+      await this.ollamaManager.pullModel(modelName);
+      alert(`Modèle ${modelName} téléchargé avec succès !`);
+      modelNameInput.value = '';
+      await this.loadOllamaConfig(); // Recharger la liste
+    } catch (error) {
+      alert(`Erreur lors du téléchargement: ${error}`);
+    } finally {
+      downloadBtn.disabled = false;
+      progressDiv.style.display = 'none';
+    }
+  }
+
+  public async deleteModel(modelName: string): Promise<void> {
+    if (!confirm(`Êtes-vous sûr de vouloir supprimer le modèle ${modelName} ?`)) {
+      return;
+    }
+
+    try {
+      await this.ollamaManager.deleteModel(modelName);
+      alert(`Modèle ${modelName} supprimé avec succès !`);
+      await this.loadOllamaConfig(); // Recharger la liste
+    } catch (error) {
+      alert(`Erreur lors de la suppression: ${error}`);
+    }
   }
 
   private async handleSearch(query: string): Promise<void> {
@@ -66,7 +228,6 @@ class LauncherState {
       return;
     }
 
-    this.isSearching = true;
     this.selectedIndex = -1;
 
     try {
@@ -77,7 +238,7 @@ class LauncherState {
       ]);
 
       // Combiner les résultats
-      const allResults = [...appResults, ...fileResults];
+      const allResults = [...(appResults as SearchResult[]), ...(fileResults as SearchResult[])];
 
       // Ajouter des suggestions IA si approprié
       if (query.includes('?') || query.toLowerCase().includes('comment') || 
@@ -96,10 +257,9 @@ class LauncherState {
       this.results = allResults.slice(0, 10); // Limiter à 10 résultats
       this.renderResults();
     } catch (error) {
+      // eslint-disable-next-line no-console
       console.error('Erreur lors de la recherche:', error);
       this.showErrorState('Erreur lors de la recherche');
-    } finally {
-      this.isSearching = false;
     }
   }
 
@@ -190,28 +350,34 @@ class LauncherState {
   }
 
   private async executeResult(result: SearchResult): Promise<void> {
+    // eslint-disable-next-line no-console
     console.log('Exécution du résultat:', result);
     
     this.showExecutionFeedback(result);
     
     try {
       switch (result.result_type) {
-        case 'app':
+        case 'app': {
           await invoke('launch_application', { path: result.metadata?.path || '' });
           break;
-        case 'file':
+        }
+        case 'file': {
           await invoke('open_file', { path: result.metadata?.path || '' });
           break;
-        case 'command':
+        }
+        case 'command': {
           const commandResult = await invoke('execute_command', { command: result.metadata?.command || '' });
           this.showCommandResult(commandResult as string);
           break;
-        case 'ai':
+        }
+        case 'ai': {
           const aiResult = await invoke('handle_ai_query', { query: result.metadata?.query || '' });
           this.showAIResult(aiResult as string);
           break;
+        }
       }
     } catch (error) {
+      // eslint-disable-next-line no-console
       console.error('Erreur lors de l\'exécution:', error);
       this.showErrorState(`Erreur lors de l'exécution: ${error}`);
     }

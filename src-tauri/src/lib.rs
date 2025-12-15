@@ -3,6 +3,10 @@ use std::process::Command;
 use std::path::Path;
 use tauri::Manager;
 
+// Import du module Ollama
+mod ollama;
+use ollama::{OllamaClient, OllamaModel};
+
 // Types pour les résultats de recherche
 #[derive(Debug, Serialize, Deserialize)]
 pub struct SearchResult {
@@ -226,22 +230,80 @@ async fn execute_command(command: String) -> Result<String, String> {
     }
 }
 
-// Commande pour les requêtes IA (simulation)
+// Commande pour les requêtes IA avec Ollama
 #[tauri::command]
 async fn handle_ai_query(query: String) -> Result<String, String> {
     println!("Requête IA: {}", query);
     
-    // Simulation de réponse IA
-    // Dans une vraie implémentation, on intégrerait avec Ollama ou des APIs cloud
-    let response = match query.to_lowercase().as_str() {
-        q if q.contains("bonjour") || q.contains("hello") => "Bonjour ! Comment puis-je vous aider ?",
-        q if q.contains("heure") => &format!("Il est actuellement {}", chrono::Local::now().format("%H:%M:%S")),
-        q if q.contains("météo") => "La météo est ensoleillée avec une température de 22°C.",
-        q if q.contains("calcul") => "Je peux vous aider avec des calculs. Utilisez la commande 'calc' pour ouvrir la calculatrice.",
-        _ => "Je suis un assistant IA intégré au launcher. Je peux vous aider avec diverses tâches. Posez-moi une question !",
-    };
+    let client = OllamaClient::with_default_config();
     
-    Ok(response.to_string())
+    // Vérifier si Ollama est disponible
+    match client.is_available().await {
+        Ok(true) => {
+            // Ollama est disponible, utiliser le vrai LLM
+            let prompt = format!(
+                "Tu es un assistant IA intégré dans un launcher intelligent. \
+                Réponds de manière concise et utile à cette question: {}",
+                query
+            );
+            
+            match client.generate(prompt, None).await {
+                Ok(response) => Ok(response),
+                Err(e) => {
+                    println!("Erreur Ollama: {}", e);
+                    // Fallback vers une réponse simulée
+                    Ok(format!("Erreur de connexion avec Ollama: {}. Veuillez vérifier que Ollama est installé et en cours d'exécution.", e))
+                }
+            }
+        },
+        Ok(false) => {
+            // Ollama n'est pas disponible, utiliser une réponse simulée
+            let response = match query.to_lowercase().as_str() {
+                q if q.contains("bonjour") || q.contains("hello") => "Bonjour ! Comment puis-je vous aider ?",
+                q if q.contains("heure") => &format!("Il est actuellement {}", chrono::Local::now().format("%H:%M:%S")),
+                q if q.contains("météo") => "La météo est ensoleillée avec une température de 22°C.",
+                q if q.contains("calcul") => "Je peux vous aider avec des calculs. Utilisez la commande 'calc' pour ouvrir la calculatrice.",
+                q if q.contains("ollama") || q.contains("llama") => "Pour utiliser l'IA avancée, installez Ollama et téléchargez un modèle comme Llama 2.",
+                _ => "Je suis un assistant IA intégré au launcher. Pour des réponses plus intelligentes, installez Ollama avec un modèle comme Llama 2.",
+            };
+            Ok(response.to_string())
+        },
+        Err(e) => {
+            println!("Erreur de vérification Ollama: {}", e);
+            Ok(format!("Ollama non disponible: {}. Installez Ollama pour utiliser l'IA avancée.", e))
+        }
+    }
+}
+
+// Commandes pour gérer Ollama
+#[tauri::command]
+async fn check_ollama_status() -> Result<bool, String> {
+    let client = OllamaClient::with_default_config();
+    client.is_available().await
+}
+
+#[tauri::command]
+async fn list_ollama_models() -> Result<Vec<OllamaModel>, String> {
+    let client = OllamaClient::with_default_config();
+    client.list_models().await
+}
+
+#[tauri::command]
+async fn pull_ollama_model(model_name: String) -> Result<(), String> {
+    let client = OllamaClient::with_default_config();
+    client.pull_model(model_name).await
+}
+
+#[tauri::command]
+async fn delete_ollama_model(model_name: String) -> Result<(), String> {
+    let client = OllamaClient::with_default_config();
+    client.delete_model(model_name).await
+}
+
+#[tauri::command]
+async fn generate_with_ollama(prompt: String, model: Option<String>) -> Result<String, String> {
+    let client = OllamaClient::with_default_config();
+    client.generate(prompt, model).await
 }
 
 // Commande pour obtenir les informations système
@@ -269,6 +331,11 @@ pub fn run() {
             open_file,
             execute_command,
             handle_ai_query,
+            check_ollama_status,
+            list_ollama_models,
+            pull_ollama_model,
+            delete_ollama_model,
+            generate_with_ollama,
             get_system_info
         ])
         .run(tauri::generate_context!())
